@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Manutenção de Veículos</title>
+    <!-- Tailwind CSS CDN para estilização rápida e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter font para uma tipografia limpa -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Alinha ao topo para melhor visualização em telas menores */
+            min-height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #ffffff;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+        .form-group label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            color: #4a5568;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #4299e1;
+            box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.5);
+        }
+        .btn {
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .btn-primary {
+            background-color: #4299e1;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #3182ce;
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background-color: #a0aec0;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #718096;
+            transform: translateY(-1px);
+        }
+        .maintenance-item {
+            background-color: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            position: relative;
+        }
+        .maintenance-item strong {
+            color: #2d3748;
+            font-size: 1.1rem;
+        }
+        .maintenance-item span {
+            color: #718096;
+            font-size: 0.9rem;
+        }
+        .no-vehicles-message, .no-maintenance-message {
+            text-align: center;
+            color: #718096;
+            font-style: italic;
+            padding: 20px;
+            border: 1px dashed #e2e8f0;
+            border-radius: 10px;
+        }
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #4299e1;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: #ef4444;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .delete-btn:hover {
+            background-color: #dc2626;
+        }
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+        .modal-content h3 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #2d3748;
+        }
+        .modal-content input {
+            width: calc(100% - 24px); /* Adjust for padding */
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 1rem;
+        }
+        .modal-buttons {
+            display: flex;
+            justify-content: space-around;
+            gap: 10px;
+        }
+        .modal-buttons .btn {
+            flex-grow: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">Gerenciador de Manutenção de Veículos</h1>
+
+        <!-- Seção de Seleção de Veículos -->
+        <div class="bg-gray-50 p-6 rounded-lg shadow-inner">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Meus Veículos</h2>
+            <div class="flex flex-col sm:flex-row items-center gap-4 mb-4">
+                <div class="form-group flex-grow w-full sm:w-auto">
+                    <label for="vehicle-select" class="sr-only">Selecionar Veículo</label>
+                    <select id="vehicle-select" class="w-full">
+                        <option value="">Carregando veículos...</option>
+                    </select>
+                </div>
+                <button id="add-vehicle-btn" class="btn btn-secondary w-full sm:w-auto flex-shrink-0">Adicionar Novo Veículo</button>
+            </div>
+            <p id="user-id-display" class="text-sm text-gray-500 text-center break-all"></p>
+            <div id="no-vehicles-message" class="no-vehicles-message hidden">
+                Você ainda não tem veículos cadastrados. Adicione um para começar!
+            </div>
+        </div>
+
+        <!-- Seção de Adicionar Manutenção -->
+        <div class="bg-gray-50 p-6 rounded-lg shadow-inner">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Registrar Nova Manutenção</h2>
+            <form id="maintenance-form" class="flex flex-col gap-4">
+                <div class="form-group">
+                    <label for="maintenance-date">Data da Manutenção:</label>
+                    <input type="date" id="maintenance-date" required class="rounded-lg">
+                </div>
+                <div class="form-group">
+                    <label for="maintenance-service">Serviço Realizado:</label>
+                    <textarea id="maintenance-service" rows="4" placeholder="Ex: Troca de óleo, revisão geral, troca de pneus..." required class="rounded-lg"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Adicionar Manutenção</button>
+            </form>
+        </div>
+
+        <!-- Seção de Histórico de Manutenções -->
+        <div class="bg-gray-50 p-6 rounded-lg shadow-inner">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Histórico de Manutenções</h2>
+            <div id="maintenance-list" class="flex flex-col gap-4">
+                <!-- Manutenções serão carregadas aqui -->
+            </div>
+            <div id="no-maintenance-message" class="no-maintenance-message hidden">
+                Nenhuma manutenção registrada para este veículo.
+            </div>
+            <div id="loading-spinner" class="loading-spinner hidden"></div>
+        </div>
+    </div>
+
+    <!-- Modal para Adicionar Veículo -->
+    <div id="add-vehicle-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Adicionar Novo Veículo</h3>
+            <input type="text" id="new-vehicle-name" placeholder="Nome do Veículo (Ex: Meu Carro, Moto X)" class="rounded-lg">
+            <div class="modal-buttons">
+                <button id="save-new-vehicle-btn" class="btn btn-primary">Salvar</button>
+                <button id="cancel-new-vehicle-btn" class="btn btn-secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Variáveis globais fornecidas pelo ambiente Canvas
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Inicializa o Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        let userId = null;
+        let selectedVehicleId = null;
+        let vehiclesListener = null;
+        let maintenanceListener = null;
+
+        // Referências aos elementos do DOM
+        const vehicleSelect = document.getElementById('vehicle-select');
+        const addVehicleBtn = document.getElementById('add-vehicle-btn');
+        const maintenanceForm = document.getElementById('maintenance-form');
+        const maintenanceDateInput = document.getElementById('maintenance-date');
+        const maintenanceServiceInput = document.getElementById('maintenance-service');
+        const maintenanceList = document.getElementById('maintenance-list');
+        const noVehiclesMessage = document.getElementById('no-vehicles-message');
+        const noMaintenanceMessage = document.getElementById('no-maintenance-message');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const userIdDisplay = document.getElementById('user-id-display');
+
+        // Modal elements
+        const addVehicleModal = document.getElementById('add-vehicle-modal');
+        const newVehicleNameInput = document.getElementById('new-vehicle-name');
+        const saveNewVehicleBtn = document.getElementById('save-new-vehicle-btn');
+        const cancelNewVehicleBtn = document.getElementById('cancel-new-vehicle-btn');
+
+        // --- Funções de UI ---
+
+        /**
+         * Exibe ou oculta o spinner de carregamento.
+         * @param {boolean} show - True para mostrar, false para ocultar.
+         */
+        function showLoadingSpinner(show) {
+            loadingSpinner.classList.toggle('hidden', !show);
+        }
+
+        /**
+         * Exibe uma mensagem modal.
+         * @param {string} message - A mensagem a ser exibida.
+         * @param {boolean} isError - Se é uma mensagem de erro.
+         */
+        function showMessage(message, isError = false) {
+            // Implementar um modal de mensagem simples ou usar um elemento de toast
+            // Por simplicidade, vamos usar um console.log e um elemento temporário na UI
+            console.log(isError ? 'ERRO: ' : 'INFO: ', message);
+            const messageElement = document.createElement('div');
+            messageElement.textContent = message;
+            messageElement.className = `p-3 mt-4 rounded-lg text-center ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+            messageElement.style.position = 'fixed';
+            messageElement.style.bottom = '20px';
+            messageElement.style.left = '50%';
+            messageElement.style.transform = 'translateX(-50%)';
+            messageElement.style.zIndex = '1001';
+            document.body.appendChild(messageElement);
+            setTimeout(() => messageElement.remove(), 3000); // Remove after 3 seconds
+        }
+
+        /**
+         * Renderiza a lista de veículos no dropdown.
+         * @param {Array<Object>} vehicles - Lista de objetos de veículos.
+         */
+        function renderVehicles(vehicles) {
+            vehicleSelect.innerHTML = ''; // Limpa as opções existentes
+            if (vehicles.length === 0) {
+                vehicleSelect.innerHTML = '<option value="">Nenhum veículo cadastrado</option>';
+                noVehiclesMessage.classList.remove('hidden');
+                maintenanceForm.classList.add('hidden'); // Oculta o formulário se não houver veículos
+                maintenanceList.innerHTML = '';
+                noMaintenanceMessage.classList.remove('hidden');
+            } else {
+                noVehiclesMessage.classList.add('hidden');
+                maintenanceForm.classList.remove('hidden'); // Mostra o formulário
+                vehicles.forEach(vehicle => {
+                    const option = document.createElement('option');
+                    option.value = vehicle.id;
+                    option.textContent = vehicle.name;
+                    vehicleSelect.appendChild(option);
+                });
+                // Seleciona o veículo previamente selecionado ou o primeiro da lista
+                if (selectedVehicleId && vehicles.some(v => v.id === selectedVehicleId)) {
+                    vehicleSelect.value = selectedVehicleId;
+                } else {
+                    selectedVehicleId = vehicles[0].id;
+                    vehicleSelect.value = selectedVehicleId;
+                }
+                loadMaintenanceForSelectedVehicle();
+            }
+        }
+
+        /**
+         * Renderiza a lista de manutenções.
+         * @param {Array<Object>} maintenances - Lista de objetos de manutenção.
+         */
+        function renderMaintenanceList(maintenances) {
+            maintenanceList.innerHTML = ''; // Limpa a lista existente
+            if (maintenances.length === 0) {
+                noMaintenanceMessage.classList.remove('hidden');
+            } else {
+                noMaintenanceMessage.classList.add('hidden');
+                // Ordena as manutenções pela data (mais recente primeiro)
+                maintenances.sort((a, b) => new Date(b.date) - new Date(a.date));
+                maintenances.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'maintenance-item';
+                    div.innerHTML = `
+                        <strong>Data: ${item.date}</strong>
+                        <span>Serviço: ${item.service}</span>
+                        <button class="delete-btn" data-id="${item.id}">Excluir</button>
+                    `;
+                    maintenanceList.appendChild(div);
+                });
+            }
+        }
+
+        // --- Funções do Firestore ---
+
+        /**
+         * Inicia a escuta de veículos em tempo real.
+         */
+        function setupVehiclesListener() {
+            if (vehiclesListener) vehiclesListener(); // Desconecta o listener anterior
+            if (!userId) {
+                console.error("UserID não disponível para carregar veículos.");
+                return;
+            }
+            showLoadingSpinner(true);
+            const vehiclesRef = collection(db, `artifacts/${appId}/users/${userId}/vehicles`);
+            vehiclesListener = onSnapshot(vehiclesRef, (snapshot) => {
+                const vehicles = [];
+                snapshot.forEach(doc => {
+                    vehicles.push({ id: doc.id, ...doc.data() });
+                });
+                renderVehicles(vehicles);
+                showLoadingSpinner(false);
+            }, (error) => {
+                console.error("Erro ao carregar veículos:", error);
+                showMessage("Erro ao carregar veículos. Tente novamente.", true);
+                showLoadingSpinner(false);
+            });
+        }
+
+        /**
+         * Inicia a escuta de manutenções para o veículo selecionado em tempo real.
+         */
+        function loadMaintenanceForSelectedVehicle() {
+            if (maintenanceListener) maintenanceListener(); // Desconecta o listener anterior
+            if (!selectedVehicleId || !userId) {
+                maintenanceList.innerHTML = '';
+                noMaintenanceMessage.classList.remove('hidden');
+                return;
+            }
+            showLoadingSpinner(true);
+            const maintenanceRef = collection(db, `artifacts/${appId}/users/${userId}/vehicles/${selectedVehicleId}/maintenance`);
+            // Nota: orderBy pode exigir índices no Firestore. Se der erro, remova o orderBy e ordene no JS.
+            // const q = query(maintenanceRef, orderBy("timestamp", "desc"));
+            const q = query(maintenanceRef); // Sem orderBy para evitar erros de índice
+
+            maintenanceListener = onSnapshot(q, (snapshot) => {
+                const maintenances = [];
+                snapshot.forEach(doc => {
+                    maintenances.push({ id: doc.id, ...doc.data() });
+                });
+                renderMaintenanceList(maintenances);
+                showLoadingSpinner(false);
+            }, (error) => {
+                console.error("Erro ao carregar manutenções:", error);
+                showMessage("Erro ao carregar manutenções. Tente novamente.", true);
+                showLoadingSpinner(false);
+            });
+        }
+
+        /**
+         * Adiciona um novo veículo ao Firestore.
+         * @param {string} name - Nome do veículo.
+         */
+        async function addVehicle(name) {
+            if (!userId) {
+                showMessage("Erro: Usuário não autenticado.", true);
+                return;
+            }
+            try {
+                showLoadingSpinner(true);
+                const vehiclesRef = collection(db, `artifacts/${appId}/users/${userId}/vehicles`);
+                await addDoc(vehiclesRef, { name: name });
+                showMessage("Veículo adicionado com sucesso!");
+            } catch (e) {
+                console.error("Erro ao adicionar veículo:", e);
+                showMessage("Erro ao adicionar veículo. Tente novamente.", true);
+            } finally {
+                showLoadingSpinner(false);
+            }
+        }
+
+        /**
+         * Adiciona uma nova manutenção ao Firestore para o veículo selecionado.
+         * @param {string} date - Data da manutenção.
+         * @param {string} service - Descrição do serviço.
+         */
+        async function addMaintenance(date, service) {
+            if (!selectedVehicleId || !userId) {
+                showMessage("Por favor, selecione um veículo primeiro ou adicione um novo.", true);
+                return;
+            }
+            try {
+                showLoadingSpinner(true);
+                const maintenanceCollectionRef = collection(db, `artifacts/${appId}/users/${userId}/vehicles/${selectedVehicleId}/maintenance`);
+                await addDoc(maintenanceCollectionRef, {
+                    date: date,
+                    service: service,
+                    timestamp: serverTimestamp() // Para ordenação, se necessário
+                });
+                showMessage("Manutenção adicionada com sucesso!");
+                maintenanceDateInput.value = '';
+                maintenanceServiceInput.value = '';
+            } catch (e) {
+                console.error("Erro ao adicionar manutenção:", e);
+                showMessage("Erro ao adicionar manutenção. Tente novamente.", true);
+            } finally {
+                showLoadingSpinner(false);
+            }
+        }
+
+        /**
+         * Exclui uma manutenção do Firestore.
+         * @param {string} maintenanceId - ID da manutenção a ser excluída.
+         */
+        async function deleteMaintenance(maintenanceId) {
+            if (!selectedVehicleId || !userId) {
+                showMessage("Erro ao excluir: Veículo ou usuário não selecionado.", true);
+                return;
+            }
+            try {
+                showLoadingSpinner(true);
+                const maintenanceDocRef = doc(db, `artifacts/${appId}/users/${userId}/vehicles/${selectedVehicleId}/maintenance`, maintenanceId);
+                await deleteDoc(maintenanceDocRef);
+                showMessage("Manutenção excluída com sucesso!");
+            } catch (e) {
+                console.error("Erro ao excluir manutenção:", e);
+                showMessage("Erro ao excluir manutenção. Tente novamente.", true);
+            } finally {
+                showLoadingSpinner(false);
+            }
+        }
+
+        // --- Event Listeners ---
+
+        // Autenticação e inicialização
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                userId = user.uid;
+                userIdDisplay.textContent = `Seu ID de Usuário: ${userId}`;
+                setupVehiclesListener();
+            } else {
+                try {
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (error) {
+                    console.error("Erro na autenticação:", error);
+                    showMessage("Erro ao autenticar. Tente recarregar a página.", true);
+                }
+            }
+        });
+
+        // Quando um veículo é selecionado no dropdown
+        vehicleSelect.addEventListener('change', (event) => {
+            selectedVehicleId = event.target.value;
+            loadMaintenanceForSelectedVehicle();
+        });
+
+        // Abrir modal para adicionar novo veículo
+        addVehicleBtn.addEventListener('click', () => {
+            newVehicleNameInput.value = ''; // Limpa o campo
+            addVehicleModal.classList.remove('hidden');
+        });
+
+        // Salvar novo veículo do modal
+        saveNewVehicleBtn.addEventListener('click', async () => {
+            const vehicleName = newVehicleNameInput.value.trim();
+            if (vehicleName) {
+                await addVehicle(vehicleName);
+                addVehicleModal.classList.add('hidden');
+            } else {
+                showMessage("Por favor, insira um nome para o veículo.", true);
+            }
+        });
+
+        // Cancelar adição de novo veículo no modal
+        cancelNewVehicleBtn.addEventListener('click', () => {
+            addVehicleModal.classList.add('hidden');
+        });
+
+        // Adicionar nova manutenção
+        maintenanceForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const date = maintenanceDateInput.value;
+            const service = maintenanceServiceInput.value.trim();
+            if (date && service) {
+                addMaintenance(date, service);
+            } else {
+                showMessage("Por favor, preencha a data e o serviço.", true);
+            }
+        });
+
+        // Excluir manutenção (delegação de evento)
+        maintenanceList.addEventListener('click', (event) => {
+            if (event.target.classList.contains('delete-btn')) {
+                const maintenanceId = event.target.dataset.id;
+                // Em vez de confirm(), usar um modal de confirmação real para apps móveis
+                // Por simplicidade aqui, faremos a exclusão direta.
+                // Em uma app real, você pediria confirmação ao usuário.
+                deleteMaintenance(maintenanceId);
+            }
+        });
+
+        // Define a data atual como padrão no campo de data
+        window.onload = () => {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            maintenanceDateInput.value = `${year}-${month}-${day}`;
+        };
+
+    </script>
+</body>
+</html>
